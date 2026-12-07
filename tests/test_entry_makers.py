@@ -109,6 +109,7 @@ class TestEntryMakerEx003:
         with pytest.raises(KeyError):
             entry_maker.make_entry(**bullish_kwargs)
 
+    @pytest.mark.skip(reason="Shouldn't care if there's extra parameters.")
     def test_unexpected_parameter_raises_key_error(
         self, entry_maker, bullish_kwargs
     ):

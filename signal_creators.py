@@ -5,18 +5,15 @@ from .utils import IndicatorApplier
 
 
 class SignalCreator(ABC):
-    _indicator_applier: IndicatorApplier
-    dataset: pd.DataFrame
-
     @abstractmethod
-    def make_signals(self) -> pd.DataFrame:
+    def make_signals(self, candles_df: pd.DataFrame) -> pd.DataFrame:
         ...
 
 
 
 class SMACrossOver_V0(SignalCreator):
     """
-    Class that can return a pandas DataFrame that contains both dataset as well as the signals.
+    Class that can RETURN a pandas DataFrame that contains both [candles] as well as the [signals].
 
     The signal condition would be the following:
         1. Only trade when there is a cross over in 2 sma (3 and 9)
@@ -29,17 +26,7 @@ class SMACrossOver_V0(SignalCreator):
     When [deep_copy] is set to true, the dataset which will be stored will be a deep_copy. Meaning, 
     it will not affect the original dataset. Otherwise, it would be shallow copy.
     """
-    atr_period: int
-    atr_log_return_threshold: float
-    atr_threshold: float
-    fast_sma_period: int
-    log_return_lag: int
-    slow_sma_period: int
-    def __init__(self, dataset: pd.DataFrame, deep_copy: bool = False):
-        self.dataset = dataset.copy(deep=deep_copy)
-        self._indicator_applier = IndicatorApplier(self.dataset)
-
-    def make_signals(self) -> pd.DataFrame:
+    def make_signals(self, candles_df: pd.DataFrame) -> pd.DataFrame:
         """
         The following are the expected signals. Everything marked with '*' means it's necessary 
         fast_sma_period = The fast Simple Moving Average period
@@ -56,23 +43,27 @@ class SMACrossOver_V0(SignalCreator):
         atr_log_return_name =   "atr_log_return"
 
         signals = pd.DataFrame({
-            "time": self.dataset["time"].copy(),
+            "time": candles_df["time"].copy(),
             "long_signal": 0,
             "short_signal": 0
-        }, index=self.dataset.index)
+        }, index=candles_df.index)
 
         bullish = (
-            (self.dataset[fast_sma_name] > self.dataset[slow_sma_name]) &
-            (self.dataset["close"] > self.dataset[fast_sma_name]) &
-            (self.dataset[atr_log_return_name] < 0.2) &
-            (self.dataset[atr_name] >= 0.0003)
+            (candles_df[fast_sma_name] > candles_df[slow_sma_name]) &
+            (candles_df[fast_sma_name].shift(1) >= candles_df[slow_sma_name].shift(1)) &
+            (candles_df[fast_sma_name].shift(2) < candles_df[slow_sma_name].shift(2)) &
+            (candles_df["close"] > candles_df[fast_sma_name]) &
+            (candles_df[atr_log_return_name] < 0.2) &
+            (candles_df[atr_name] >= 0.0003)
         )
 
         bearish = (
-            (self.dataset[fast_sma_name] < self.dataset[slow_sma_name]) &
-            (self.dataset["close"] < self.dataset[fast_sma_name]) &
-            (self.dataset[atr_log_return_name] < 0.2) &
-            (self.dataset[atr_name] >= 0.0003)
+            (candles_df[fast_sma_name] < candles_df[slow_sma_name]) &
+            (candles_df[fast_sma_name].shift(1) <= candles_df[slow_sma_name].shift(1)) &
+            (candles_df[fast_sma_name].shift(2) > candles_df[slow_sma_name].shift(2)) &
+            (candles_df["close"] < candles_df[fast_sma_name]) &
+            (candles_df[atr_log_return_name] < 0.2) &
+            (candles_df[atr_name] >= 0.0003)
         )
 
         signals.loc[bullish, "long_signal"] = 1

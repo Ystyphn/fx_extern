@@ -35,6 +35,9 @@ class CombinationGenerator:
 
     def __iter__(self):
         return self
+
+    def __len__(self) -> int:
+        return len(self._param_combination)
     
     def __next__(self):
         """
@@ -101,39 +104,54 @@ class IndicatorApplier():
     Helper class that would apply necessary indicators in a forex candles DataFrame
     """
     def __init__(self, candles_df: pd.DataFrame):
-        self.candles_df: pd.DataFrame = candles_df
+        self.__candles_df: pd.DataFrame = candles_df
+        self.modded_df = self.__candles_df.copy(deep=True)
 
     def __add_indicator(self, name: str, indicator):
-        self.candles_df[name] = indicator
+        self.modded_df[name] = indicator
 
     def add_atr(self, period: int, name: str = "atr"):
         """
-        Adds the ATR indicator in the candles_df
+        Adds the ATR indicator in the dataset 
         """
         self.__add_indicator(name, 
-                             talib.ATR(self.candles_df['high'].to_numpy(),
-                                       self.candles_df['low'].to_numpy(),
-                                       self.candles_df['close'].to_numpy(),
+                             talib.ATR(self.modded_df['high'].to_numpy(),
+                                       self.modded_df['low'].to_numpy(),
+                                       self.modded_df['close'].to_numpy(),
                                        period))
         return self
 
     def add_atr_log_return(self, period: int, lag: int, name: str = "atr_log_return"):
-        atr: pd.Series = pd.Series(talib.ATR(self.candles_df['high'].to_numpy(), 
-                                             self.candles_df['low'].to_numpy(), 
-                                             self.candles_df['close'].to_numpy(), 
+        atr: pd.Series = pd.Series(talib.ATR(self.modded_df['high'].to_numpy(), 
+                                             self.modded_df['low'].to_numpy(), 
+                                             self.modded_df['close'].to_numpy(), 
                                              period))
         atr_log_return = np.log(atr / atr.shift(lag))
         self.__add_indicator(name, atr_log_return)
         return self
 
     def add_sma(self, period: int, name: str = "sma"):
-        sma: pd.Series = pd.Series(talib.SMA(self.candles_df['close'].to_numpy(),
+        sma: pd.Series = pd.Series(talib.SMA(self.modded_df['close'].to_numpy(),
                                              period))
         self.__add_indicator(name, sma)
         return self
 
     def get_data(self) -> pd.DataFrame:
-        return self.candles_df
+        return self.modded_df
+    
+    def get_real_data(self, copy_only=True) -> pd.DataFrame:
+        """
+        Returns the real dataset when it went in. 
+
+        If copy_only is set to true (default behavior) then return only a copy. Otherwise, return by reference.
+        """
+        if copy_only:
+            return self.__candles_df.copy(deep=True)
+        else:
+            return self.__candles_df
+
+    def reset(self):
+        self.modded_df = self.__candles_df.copy(deep=True)
 
 
 
@@ -159,17 +177,18 @@ class EntryMakerEx003(EntryMaker):
         # Sorts the keys
         actual_keys.sort()
         expected_keys.sort()
+        difference = list(set(expected_keys) - set(actual_keys))
 
         # Safeguard on parameter mismatch
-        if expected_keys != actual_keys:
-            difference = list(set(expected_keys) - set(actual_keys))
-            raise KeyError(f"Expected keys are {expected_keys}. \nMismatch: {difference}")
+        if len(difference) > 0:
+            raise KeyError(f"Expected keys are {expected_keys}. \nMismatch: {difference}",
+                           f"Received keys: {actual_keys}")
 
         # Initialize values
-        atr_offset: float =         kwargs.get("atr_offset", -1.0)
-        atr_value: float =          kwargs.get("atr_value", -1.0)
-        entry_price: float =        kwargs.get("entry_price", -1.0)
-        reward_mul: float =         kwargs.get("reward_mul", 2.0)
+        atr_offset: float =         kwargs["atr_offset"]
+        atr_value: float =          kwargs["atr_value"]
+        entry_price: float =        kwargs["entry_price"]
+        reward_mul: float =         kwargs["reward_mul"]
         trade_type: TrendType =     kwargs.get("trade_type", TrendType.RANGING)
 
         if not isinstance(trade_type, TrendType):

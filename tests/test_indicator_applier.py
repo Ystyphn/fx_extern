@@ -192,14 +192,14 @@ def test_get_data_returns_pandas_dataframe(candles_df):
     assert isinstance(result, pd.DataFrame)
 
 
-def test_get_data_returns_original_dataframe(candles_df):
+def test_get_real_data_returns_original_dataframe(candles_df):
     """
     Tests whether get_data returns the same DataFrame instance
     passed to the IndicatorApplier constructor.
     """
     applier = IndicatorApplier(candles_df)
 
-    result = applier.get_data()
+    result = applier.get_real_data(False)
 
     assert result is candles_df
 
