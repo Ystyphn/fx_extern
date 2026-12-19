@@ -24,7 +24,6 @@ class EntryMaker(ABC):
         ...
 
 
-
 # --- CLASSES ---
 class CombinationGenerator:
     _current_index: int = 0
@@ -105,39 +104,38 @@ class IndicatorApplier():
     """
     def __init__(self, candles_df: pd.DataFrame):
         self.__candles_df: pd.DataFrame = candles_df
-        self.modded_df = self.__candles_df.copy(deep=True)
 
     def __add_indicator(self, name: str, indicator):
-        self.modded_df[name] = indicator
+        self.__candles_df[name] = indicator
 
     def add_atr(self, period: int, name: str = "atr"):
         """
         Adds the ATR indicator in the dataset 
         """
         self.__add_indicator(name, 
-                             talib.ATR(self.modded_df['high'].to_numpy(),
-                                       self.modded_df['low'].to_numpy(),
-                                       self.modded_df['close'].to_numpy(),
+                             talib.ATR(self.__candles_df['high'].to_numpy(),
+                                       self.__candles_df['low'].to_numpy(),
+                                       self.__candles_df['close'].to_numpy(),
                                        period))
         return self
 
     def add_atr_log_return(self, period: int, lag: int, name: str = "atr_log_return"):
-        atr: pd.Series = pd.Series(talib.ATR(self.modded_df['high'].to_numpy(), 
-                                             self.modded_df['low'].to_numpy(), 
-                                             self.modded_df['close'].to_numpy(), 
+        atr: pd.Series = pd.Series(talib.ATR(self.__candles_df['high'].to_numpy(), 
+                                             self.__candles_df['low'].to_numpy(), 
+                                             self.__candles_df['close'].to_numpy(), 
                                              period))
         atr_log_return = np.log(atr / atr.shift(lag))
         self.__add_indicator(name, atr_log_return)
         return self
 
     def add_sma(self, period: int, name: str = "sma"):
-        sma: pd.Series = pd.Series(talib.SMA(self.modded_df['close'].to_numpy(),
+        sma: pd.Series = pd.Series(talib.SMA(self.__candles_df['close'].to_numpy(),
                                              period))
         self.__add_indicator(name, sma)
         return self
 
     def get_data(self) -> pd.DataFrame:
-        return self.modded_df
+        return self.__candles_df
     
     def get_real_data(self, copy_only=True) -> pd.DataFrame:
         """
@@ -151,7 +149,10 @@ class IndicatorApplier():
             return self.__candles_df
 
     def reset(self):
-        self.modded_df = self.__candles_df.copy(deep=True)
+        self.__candles_df = self.__candles_df.copy(deep=True)
+
+    def set_data(self, candles_df: pd.DataFrame):
+        self.__candles_df = candles_df
 
 
 

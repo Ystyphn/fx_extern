@@ -1,6 +1,4 @@
-"""
-This library is all about codes that optimization the parameters of indicators for better winrate in trading.
-"""
+"""This library is all about codes that optimization the parameters of indicators for better winrate in trading. """
 import logging
 import pathlib
 
@@ -17,6 +15,7 @@ from . import reporting
 from . import signal_creators as sc
 from . import trade_simulator as ts
 from . import utils
+
 
 
 
@@ -61,7 +60,9 @@ class ParameterOptimizer(ABC):
     def optimize(self):
         ...
 
-    def __init__(self, candles_df: pd.DataFrame, **kwargs):
+    def __init__(self, 
+                 candles_df, 
+                 **kwargs):
         self.candles_df = candles_df
         self.params = kwargs
 
@@ -85,9 +86,9 @@ class ParameterOptimizer(ABC):
                       candles_df: pd.DataFrame, 
                       index: int,
                       trade_duration: int = 24) -> pd.DataFrame:
-        max_window_index = len(candles_df) - trade_duration
-        if index <= max_window_index:
-            return candles_df.loc[index:index + (max_window_index - 1)]
+        end_index = index + trade_duration
+        if end_index <=len(candles_df):
+            return candles_df.loc[index:end_index]
         else:
             return pd.DataFrame() # Returns empty dataframe if it can no longer make window
 
@@ -184,6 +185,10 @@ class ParameterOptimizer(ABC):
 
     def get_results_pool(self) -> List[reporting.TradeResult]:
         return self._result_pool
+
+
+    def set_candles_df(self, candles_df: pd.DataFrame):
+        self.candles_df = candles_df
 
 
 
@@ -289,3 +294,18 @@ class OptimizerRunner:
             result_saver = reporting.TradeResultSaver(best_results)
             result_saver.save(self.filepath)
 
+
+
+def choose_parameter_optimizer(candles_df: pd.DataFrame, 
+                               **kwargs) -> ParameterOptimizer:
+    strategy_name = kwargs['strategy_name']
+    version = kwargs['version']
+    match strategy_name:
+        case "SMACrossover":
+            match version:
+                case 0:
+                    return Ex003Optimizer(candles_df, **kwargs)
+                case _:
+                    raise Exception(f"SMACrossover has no version {version} yet")
+        case _:
+            raise Exception(f"No strategy {strategy_name} yet")

@@ -55,7 +55,12 @@ class TradeResult:
     def get_param_names(self) -> List[str]:
         return list(self.params.keys())
 
-    def get_params_values(self) -> Dict:
+    def get_param_values(self, pandas_ready=False) -> Dict:
+        if pandas_ready:
+            params_copy = self.params.copy()
+            for key in params_copy.keys():
+                params_copy[key] = [params_copy[key]]
+            return params_copy
         return self.params
 
     def get_short_trades(self) -> float:
@@ -150,7 +155,7 @@ class TradeResultManipulator(ABC):
         return column_names
 
     def _generate_rows(self, result: TradeResult) -> Dict:
-        params: Dict = result.get_params_values() # Params are just scalar values
+        params: Dict = result.get_param_values() # Params are just scalar values
         row_values: Dict = {}
         for p in params.keys():
             row_values[p] = [params[p]]
