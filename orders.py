@@ -15,6 +15,10 @@ def send_buy_order(symbol: str,
                    order_type: int,
                    magic: int | None = None):
 
+    symbol_info = mt5.symbol_info(symbol) # pyright: ignore
+    if symbol_info.trade_mode == mt5.SYMBOL_TRADE_MODE_DISABLED:
+        raise RuntimeError(f"{symbol} disables trading") 
+
     match order_type:
         case mt5.ORDER_TYPE_BUY:
             action = mt5.TRADE_ACTION_DEAL
@@ -41,14 +45,50 @@ def send_buy_order(symbol: str,
         action=action,
     )
     
-    check_result = mt5.order_check(order.get_as_request()) # pyright: ignore
-    print("CHECK RETCODE: ", check_result.retcode)
-    print("CHECK COMMENT: ", check_result.comment)
-
     result = mt5.order_send(order.get_as_request()) # pyright: ignore
     logging.log_order_result(result)
 
 
+def send_sell_order(symbol: str,
+                    lot_size: float,
+                    entry: float,
+                    sl: float,
+                    tp: float,
+                    order_type: int,
+                    magic: int | None = None):
+
+    symbol_info = mt5.symbol_info(symbol) # pyright: ignore
+    if symbol_info.trade_mode == mt5.SYMBOL_TRADE_MODE_DISABLED:
+        raise RuntimeError(f"{symbol} disables trading")
+
+    match order_type:
+        case mt5.ORDER_TYPE_SELL:
+            action = mt5.TRADE_ACTION_DEAL
+            tick: types.TickData = mt5.symbol_info_tick(symbol) # pyright: ignore
+            price = tick.bid
+
+        case mt5.ORDER_TYPE_SELL_LIMIT:
+            action = mt5.TRADE_ACTION_PENDING
+            price = entry
+
+        case _:
+            raise ValueError(
+                f"{order_type} is currently unsupported..."
+            )
+
+    order = Order(
+        symbol=symbol,
+        volume=lot_size,
+        order_type=order_type,
+        price=price,
+        sl=sl,
+        tp=tp,
+        magic=magic,
+        action=action,
+    )
+
+    result = mt5.order_send(order.get_as_request()) # pyright: ignore
+    logging.log_order_result(result)
 
 
 class TickData(typing.Protocol):
