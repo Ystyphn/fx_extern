@@ -11,21 +11,19 @@ from typing import (Dict,
                     List,
                     Tuple)
 
-from .trade_simulator import TrendType
-
 from sklearn.model_selection import ParameterGrid
 
 
 
+
+
 # --- CLASS INTERFACES ---
-class EntryMaker(ABC):
-    @abstractmethod
-    def make_entry(self, **kwargs) -> Tuple[float, float, float]:
-        ...
+
 
 
 # --- CLASSES ---
 class CombinationGenerator:
+    """This version is unmaintained. Use the combinations.CombinationGenerator for updated functionalities"""
     _current_index: int = 0
     _param_combination: List
 
@@ -98,138 +96,43 @@ class DataToDisk():
 
 
 
-class IndicatorApplier():
-    """
-    Helper class that would apply necessary indicators in a forex candles DataFrame
-    """
-    def __init__(self, candles_df: pd.DataFrame):
-        self.__candles_df: pd.DataFrame = candles_df
+class FilenameGenerator:
+    def __init__(self, data: Dict):
+        self.data = data
 
-    def __add_indicator(self, name: str, indicator):
-        self.__candles_df[name] = indicator
+    def _generate_filename_by_duration(self) -> str:
+        start_date: dt.datetime = parse_date(self.data['start_date'])
+        filename = "{}_{}-{}{}{}-{}.csv".format(
+                self.data['pair'].lower(),
+                self.data['timeframe'],
+                f"{start_date.month:02d}",
+                f"{start_date.day:02d}",
+                f"{start_date.year:02d}",
+                f"{self.data['duration']}")
+        filename = "".join(filename.split()) # Removing whitespace characters
+        return filename
 
-    def add_atr(self, period: int, name: str = "atr"):
-        """
-        Adds the ATR indicator in the dataset 
-        """
-        self.__add_indicator(name, 
-                             talib.ATR(self.__candles_df['high'].to_numpy(),
-                                       self.__candles_df['low'].to_numpy(),
-                                       self.__candles_df['close'].to_numpy(),
-                                       period))
-        return self
+    def _generate_filename_by_end_time(self) -> str:
+        start_date: dt.datetime =   parse_date(self.data['start_date'])
+        end_date: dt.datetime =     parse_date(self.data['end_date'])
+        filename = "{}_{}-{}{}{}_{}{}{}.csv".format(
+                self.data['pair'].lower(),
+                self.data['timeframe'],
+                f"{end_date.month:02d}",
+                f"{end_date.day:02d}",
+                f"{end_date.year}",
+                f"{start_date.month:02d}",
+                f"{start_date.day:02d}",
+                f"{start_date.year}")
+        return filename
 
-    def add_atr_log_return(self, period: int, lag: int, name: str = "atr_log_return"):
-        atr: pd.Series = pd.Series(talib.ATR(self.__candles_df['high'].to_numpy(), 
-                                             self.__candles_df['low'].to_numpy(), 
-                                             self.__candles_df['close'].to_numpy(), 
-                                             period))
-        atr_log_return = np.log(atr / atr.shift(lag))
-        self.__add_indicator(name, atr_log_return)
-        return self
-
-    def add_sma(self, period: int, name: str = "sma"):
-        sma: pd.Series = pd.Series(talib.SMA(self.__candles_df['close'].to_numpy(),
-                                             period))
-        self.__add_indicator(name, sma)
-        return self
-
-    def get_data(self) -> pd.DataFrame:
-        return self.__candles_df
-    
-    def get_real_data(self, copy_only=True) -> pd.DataFrame:
-        """
-        Returns the real dataset when it went in. 
-
-        If copy_only is set to true (default behavior) then return only a copy. Otherwise, return by reference.
-        """
-        if copy_only:
-            return self.__candles_df.copy(deep=True)
-        else:
-            return self.__candles_df
-
-    def reset(self):
-        self.__candles_df = self.__candles_df.copy(deep=True)
-
-    def set_data(self, candles_df: pd.DataFrame):
-        self.__candles_df = candles_df
+    def generate_filename(self) -> str:
+        if 'end_date' in self.data.keys():
+            return self._generate_filename_by_end_time()
+        if 'duration' in self.data.keys():
+            return self._generate_filename_by_duration()
+        raise Exception("Can't generate filename. Must either have end_date or duration")
 
 
 
-class EntryMakerEx003(EntryMaker):
-    def make_entry(self, **kwargs) -> Tuple[float, float, float]:
-        """
-        Return entry data tuple [entry, sl, tp].
 
-        Expected keyword arguments are:
-            - atr_offset
-            - atr_value
-            - entry_price
-            - reward_mul
-            - trade_type
-        """
-        actual_keys = list(kwargs.keys())
-        expected_keys = ['entry_price',
-                         'atr_value',
-                         'reward_mul',
-                         'atr_offset',
-                         'trade_type',]
-
-        # Sorts the keys
-        actual_keys.sort()
-        expected_keys.sort()
-        difference = list(set(expected_keys) - set(actual_keys))
-
-        # Safeguard on parameter mismatch
-        if len(difference) > 0:
-            raise KeyError(f"Expected keys are {expected_keys}. \nMismatch: {difference}",
-                           f"Received keys: {actual_keys}")
-
-        # Initialize values
-        atr_offset: float =         kwargs["atr_offset"]
-        atr_value: float =          kwargs["atr_value"]
-        entry_price: float =        kwargs["entry_price"]
-        reward_mul: float =         kwargs["reward_mul"]
-        trade_type: TrendType =     kwargs.get("trade_type", TrendType.RANGING)
-
-        if not isinstance(trade_type, TrendType):
-            raise TypeError(
-                f"trade_type must be TrendType, got {type(trade_type).__name__}")
-
-        # Initialize returned values
-        stop_loss: float =      0.0
-        take_profit: float =    0.0 
-
-        # Calculate entry
-        match trade_type:
-            case TrendType.BULLISH:
-                stop_loss = entry_price - (atr_value + atr_offset)
-                take_profit = entry_price + (atr_value + atr_offset) * reward_mul
-            case TrendType.BEARISH:
-                stop_loss = entry_price + (atr_value + atr_offset)
-                take_profit = entry_price - (atr_value + atr_offset) * reward_mul
-            case TrendType.RANGING:
-                raise Exception("Cannot enter trade if TrendType is RANGING")
-            case _:
-                raise Exception(f"Invalid TrendType {trade_type}")
-
-        return (entry_price, stop_loss, take_profit)
-
-
-
-class ParameterParser:
-    """
-    Parse string based parameters into python readable values.
-    """
-    def parse_params(self, params: Dict) -> Dict:
-        new_params = params.copy()
-        keys: List = list(new_params.keys())
-        for key in keys:
-            if isinstance(params[key], str):
-                value = params[key]
-                new_params[key] = intranges.parse(value)
-        return new_params
-
-
-    def parse_string(self, value: str):
-        return intranges.parse(value)

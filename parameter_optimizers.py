@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 """This library is all about codes that optimization the parameters of indicators for better winrate in trading. """
+import abc
 import logging
 import pathlib
 
@@ -10,12 +13,48 @@ from multiprocessing import Pool
 from tqdm import tqdm
 from typing import Dict, Tuple, List
 
-
+from . import combinations
+from . import entries
+from . import indicators
 from . import reporting
 from . import signal_creators as sc
 from . import trade_simulator as ts
+from . import types
 from . import utils
 
+
+def choose_parameter_optimizer(candles_df: pd.DataFrame, 
+                               **kwargs) -> ParameterOptimizer:
+    strategy_name = kwargs['strategy_name']
+    version = kwargs['version']
+    match strategy_name:
+        case "SMACrossover":
+            match version:
+                case 0:
+                    return Ex003Optimizer(candles_df, **kwargs)
+                case _:
+                    raise Exception(f"SMACrossover has no version {version} yet")
+        case _:
+            raise Exception(f"No strategy {strategy_name} yet")
+
+
+# ABSTRACT METHODS
+class StrategyOptimizer(abc.ABC):
+    def __init__(self, 
+                 signal_creator: sc.SignalCreator, 
+                 combination_generator: combinations.CombinationGenerator):
+        self.signal_creator: sc.SignalCreator = signal_creator
+        self.combination_generator: combinations.CombinationGenerator = (
+                combination_generator)
+
+    @abc.abstractmethod
+    def make_entry(self, **kwargs) -> tuple[float, float, float]:
+        # This shall return entry, sl, tp
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def optimize_strategy() -> None:
+        raise NotImplementedError
 
 
 
@@ -25,8 +64,8 @@ class ParameterOptimizer(ABC):
     is to suggest the best sets of parameters of the strategy depending on the supplied range/sets of parameters.
     """
     _combination_generator: utils.CombinationGenerator
-    _entry_maker: utils.EntryMaker
-    _indicator_applier: utils.IndicatorApplier
+    _entry_maker: entries.EntryMaker
+    _indicator_applier: indicators.IndicatorApplier
     _result_pool: List[reporting.TradeResult] = []
     _signal_creator: sc.SignalCreator
     _signal_evaluator: ts.SignalEvaluator
@@ -77,7 +116,7 @@ class ParameterOptimizer(ABC):
         self._combination_generator = utils.CombinationGenerator()
 
     def _initialize_indicator_applier(self):
-        self._indicator_applier = utils.IndicatorApplier(self.candles_df)
+        self._indicator_applier = indicators.IndicatorApplier(self.candles_df)
 
     def _initialize_signal_evaluator(self):
         self._signal_evaluator = ts.SignalEvaluator()
@@ -100,7 +139,7 @@ class ParameterOptimizer(ABC):
         entry_price, stop_loss, take_profit = self.make_entry(
                 entry_price=entry_candle['open'], 
                 **kwargs,
-                trade_type=ts.TrendType.BEARISH)
+                trade_type=types.TrendType.BEARISH)
 
         index = kwargs['index']
         # Create window
@@ -116,7 +155,7 @@ class ParameterOptimizer(ABC):
                 stop_loss,
                 take_profit,
                 window_df,
-                ts.TrendType.BEARISH)
+                types.TrendType.BEARISH)
 
     def evaluate_bullish(self, 
                          candles_df, 
@@ -126,7 +165,7 @@ class ParameterOptimizer(ABC):
         entry_price, stop_loss, take_profit = self.make_entry(
                 entry_price=entry_candle['open'], 
                 **kwargs,
-                trade_type=ts.TrendType.BULLISH)
+                trade_type=types.TrendType.BULLISH)
 
         index = kwargs['index']
         # Create window
@@ -142,7 +181,7 @@ class ParameterOptimizer(ABC):
                 stop_loss,
                 take_profit,
                 window_df,
-                ts.TrendType.BULLISH)
+                types.TrendType.BULLISH)
             
     def evaluate_signals(self, 
                          candles_df: pd.DataFrame, 
@@ -195,10 +234,10 @@ class ParameterOptimizer(ABC):
 class Ex003Optimizer(ParameterOptimizer):
 
     def _initialize_entry_maker(self):
-        self._entry_maker = utils.EntryMakerEx003()
+        self._entry_maker = entries.EntryMakerEx003()
 
     def _initialize_signal_creator(self):
-        self._signal_creator = sc.SMACrossOver_V0()
+        self._signal_creator = sc.SMACrossOverV0()
 
     def add_indicators(self, **kwargs) -> pd.DataFrame:
         fast_sma_period =   kwargs["fast_sma_period"]
@@ -296,16 +335,3 @@ class OptimizerRunner:
 
 
 
-def choose_parameter_optimizer(candles_df: pd.DataFrame, 
-                               **kwargs) -> ParameterOptimizer:
-    strategy_name = kwargs['strategy_name']
-    version = kwargs['version']
-    match strategy_name:
-        case "SMACrossover":
-            match version:
-                case 0:
-                    return Ex003Optimizer(candles_df, **kwargs)
-                case _:
-                    raise Exception(f"SMACrossover has no version {version} yet")
-        case _:
-            raise Exception(f"No strategy {strategy_name} yet")

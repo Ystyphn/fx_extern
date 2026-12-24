@@ -12,12 +12,14 @@ from tqdm import tqdm
 #     print(str(current_dir))
 #     sys.path.append(str(current_dir))
 
+from . import entries
+from . import signal_creators as sc
 from . import trade_simulator as ts
 
 
 class CreateFeatureLabel(ABC):
-    __entry_maker:          ts.EntryMaker
-    __signal_creator:       ts.SignalCreator
+    __entry_maker:          entries.EntryMaker
+    __signal_creator:       sc.SignalCreator
     __signal_evaluator:     ts.SignalEvaluator
     data_path: str | Path
 

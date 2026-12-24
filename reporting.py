@@ -1,5 +1,6 @@
 import pathlib
 
+import datetime as dt
 import numpy as np
 import pandas as pd
 
@@ -11,16 +12,18 @@ class TradeResult:
     def __init__(self, 
                  signals_df: pd.DataFrame, 
                  outcomes_df: pd.DataFrame, 
-                 params: Dict):
+                 params: Dict, 
+                 optim_date: dt.datetime):
         self._handle_error(outcomes_df) # Check outcomes_df if valid
         self.params = params
+        self.optim_date: dt.datetime = optim_date
         try:
             self.long_wins = np.bincount(outcomes_df['long_outcome'].to_numpy(dtype=np.int64))[1]
             self.long_trades = np.bincount(signals_df['long_signal'].to_numpy(dtype=np.int64))[1]
             self.short_wins = np.bincount(outcomes_df['short_outcome'].to_numpy(dtype=np.int64))[1]
             self.short_trades = np.bincount(signals_df['short_signal'].to_numpy(dtype=np.int64))[1]
         except:
-            print("Cannot create TradeResult. Has no proper results")
+            # print("Cannot create TradeResult. Has no proper results")
             self.long_wins =    0
             self.long_trades =  0
             self.short_wins =   0
@@ -37,11 +40,13 @@ class TradeResult:
         long_bincount_size = long_bincount.size
         short_bincount_size = short_bincount.size
         if long_bincount_size != 2:
-            print("Long outcome has: ", long_bincount_size, "elements", 
-                  "long_outcomes data frame contains: ", outcomes_df['long_outcome'])
+            # print("Long outcome has: ", long_bincount_size, "elements", 
+            #       "long_outcomes data frame contains: ", outcomes_df['long_outcome'])
+            pass
         if short_bincount_size != 2:
-            print("Short outcome has: ", short_bincount_size, "elements",
-                  "short_outcomes data frame contains: ", outcomes_df['short_outcome'])
+            # print("Short outcome has: ", short_bincount_size, "elements",
+            #       "short_outcomes data frame contains: ", outcomes_df['short_outcome'])
+            pass
 
     def get_long_trades(self) -> float:
         return self.long_trades
@@ -51,6 +56,9 @@ class TradeResult:
             return self.long_wins / self.long_trades * 100
         except ZeroDivisionError:
             return 0
+
+    def get_optim_date(self) -> dt.datetime:
+        return self.optim_date
 
     def get_param_names(self) -> List[str]:
         return list(self.params.keys())
@@ -160,12 +168,13 @@ class TradeResultManipulator(ABC):
         for p in params.keys():
             row_values[p] = [params[p]]
         row_values.update({
-            "long_trades": [result.get_long_trades()],
-            "short_trades": [result.get_short_trades()],
-            "total_trades": [result.get_total_trades()],
-            "long_winrate": [result.get_long_winrate()],
-            "short_winrate": [result.get_short_winrate()],
-            "winrate": [result.get_winrate()]})
+            "long_trades":      [result.get_long_trades()],
+            "short_trades":     [result.get_short_trades()],
+            "total_trades":     [result.get_total_trades()],
+            "long_winrate":     [result.get_long_winrate()],
+            "short_winrate":    [result.get_short_winrate()],
+            "winrate":          [result.get_winrate()],
+            "optimize_date":    [result.get_optim_date()]})
         return row_values
 
 

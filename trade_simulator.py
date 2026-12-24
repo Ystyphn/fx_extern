@@ -8,23 +8,16 @@ from enum import Enum
 from pathlib import Path
 from typing import Dict, Tuple
 
-
-# ENUMERATIONS
-class TrendType(Enum):
-    BULLISH = 2
-    BEARISH = 1
-    RANGING = 0
+from . import types
 
 
-# CLASSES
-class SignalEvaluator:
-    def simulate(
-        self,
+# HELPER FUNCTIONS
+def simulate(
         entry_price: float,
         stop_loss: float,
         take_profit: float,
         trade_window: pd.DataFrame,
-        trade_type: TrendType,
+        trade_type: types.TrendType,
         exit_threshold: float = 1.0
     ) -> int:
         """
@@ -35,7 +28,7 @@ class SignalEvaluator:
             raise ValueError("Trade window cannot be empty.")
 
         match trade_type:
-            case TrendType.BULLISH:
+            case types.TrendType.BULLISH:
                 for _, candle in trade_window.iterrows():
                     if candle["low"] <= stop_loss:
                         return 0
@@ -48,7 +41,7 @@ class SignalEvaluator:
 
                 return int(trade_window.iloc[-1]["close"] >= threshold_price)
 
-            case TrendType.BEARISH:
+            case types.TrendType.BEARISH:
                 for _, candle in trade_window.iterrows():
                     if candle["high"] >= stop_loss:
                         return 0
@@ -61,7 +54,59 @@ class SignalEvaluator:
 
                 return int(trade_window.iloc[-1]["close"] <= threshold_price)
 
-            case TrendType.RANGING:
+            case types.TrendType.RANGING:
+                return 0
+
+            case _:
+                raise ValueError(f"Unsupported trade type: {trade_type}")
+
+
+# CLASSES
+class SignalEvaluator:
+    def simulate(
+        self,
+        entry_price: float,
+        stop_loss: float,
+        take_profit: float,
+        trade_window: pd.DataFrame,
+        trade_type: types.TrendType,
+        exit_threshold: float = 1.0
+    ) -> int:
+        """
+        Simulates the trade.
+        """
+
+        if trade_window.empty:
+            raise ValueError("Trade window cannot be empty.")
+
+        match trade_type:
+            case types.TrendType.BULLISH:
+                for _, candle in trade_window.iterrows():
+                    if candle["low"] <= stop_loss:
+                        return 0
+
+                    if candle["high"] >= take_profit:
+                        return 1
+
+                distance = abs(entry_price - stop_loss)
+                threshold_price = entry_price + (exit_threshold * distance)
+
+                return int(trade_window.iloc[-1]["close"] >= threshold_price)
+
+            case types.TrendType.BEARISH:
+                for _, candle in trade_window.iterrows():
+                    if candle["high"] >= stop_loss:
+                        return 0
+
+                    if candle["low"] <= take_profit:
+                        return 1
+
+                distance = abs(entry_price - stop_loss)
+                threshold_price = entry_price - (exit_threshold * distance)
+
+                return int(trade_window.iloc[-1]["close"] <= threshold_price)
+
+            case types.TrendType.RANGING:
                 return 0
 
             case _:
